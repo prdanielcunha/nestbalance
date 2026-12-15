@@ -18,15 +18,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve compatible security updates without lifecycle scripts
+      - name: Resolve targeted tar candidate for compatibility testing
         run: |
           cp package.json /tmp/nestbalance-package-before.json
           cp package-lock.json /tmp/nestbalance-lock-before.json
-          set +e
-          npm audit fix --package-lock-only --ignore-scripts --no-fund --audit-level=high
-          rc=$?
-          set -e
-          echo "Candidate resolver exit: $rc"
+          npm view tar@8.0.2 version engines --json
+          npm view firebase-tools@latest version dependencies.tar --json
+          npm view node-gyp@latest version dependencies.tar --json
+          npm pkg set 'overrides.tar=8.0.2'
+          npm install --package-lock-only --ignore-scripts --no-fund
       - name: Emit reviewable lockfile changes
         run: |
           node --input-type=module <<'NODE'
@@ -40,7 +40,11 @@ jobs:
           console.log('NB_CANDIDATE_MANIFEST '+JSON.stringify(JSON.parse(fs.readFileSync('package.json','utf8'))));
           for(const change of changes) console.log('NB_CANDIDATE_ENTRY '+JSON.stringify(change));
           console.log('NB_CANDIDATE_COUNT '+changes.length);
+          fs.writeFileSync('/tmp/nestbalance-canonical-lock.json',JSON.stringify({...header,packages:Object.fromEntries(Object.keys(packages).sort().map(k=>[k,packages[k]]))},null,2)+'\n');
+          fs.writeFileSync('/tmp/nestbalance-canonical-package.json',JSON.stringify(JSON.parse(fs.readFileSync('package.json','utf8')),null,2)+'\n');
           NODE
+          echo "NB_CANDIDATE_LOCK_BLOB $(git hash-object /tmp/nestbalance-canonical-lock.json)"
+          echo "NB_CANDIDATE_PACKAGE_BLOB $(git hash-object /tmp/nestbalance-canonical-package.json)"
       - name: Save candidate files for review
         uses: actions/upload-artifact@v4
         with:
