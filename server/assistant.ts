@@ -2,8 +2,7 @@ import type { Request, Response } from 'express';
 import { answerAssistantQuestion } from '../src/core/assistant.js';
 import { adminDb } from './firebase-admin.js';
 import { requireFirebaseUser, requireHouseholdMember } from './auth.js';
-import { visibleDocs } from './privacy.js';
-import { normalizeFinancialScope } from '../src/core/privacy.js';
+import { matchesFinancialView, scopedCommitmentKey, type FinancialView } from '../src/core/privacy.js';
 import { normalizeLocale } from '../src/core/locale.js';
 import { categoryFromRecordAndRules, learnedCategoryRuleFromDoc, type LearnedCategoryRule } from './category-rules.js';
 
@@ -80,16 +79,12 @@ function planDto(doc:any){
   };
 }
 
-export async function answerFinanceAssistant(req:Request,res:Response){
-  res.setHeader('Cache-Control','private, no-store');
-  try{
-    const user=await requireFirebaseUser(req);
-    const householdId=String(req.body?.householdId||'');
-    const question=String(req.body?.question||'').normalize('NFKC').replace(/\s+/g,' ').trim();
-    const requestedView=req.body?.view==='personal'?'personal':req.body?.view==='all'?'all':'household';
-    if(!question||question.length>400) return error(res,400,'INVALID_ASSISTANT_QUESTION');
-
-    await requireHouseholdMember(householdId,user.uid);
+/** Server-only domain reader. Caller must authenticate the actor before invocation. */
+export async function readFinanceAssistant(input:{actorUid:string;householdId:string;question:string;requestedView:FinancialView}){
+    const {actorUid,householdId,requestedView}=input;
+    const question=input.question.normalize('NFKC').replace(/\s+/g,' ').trim();
+    if(!question||question.length>400) throw Object.assign(new Error('INVALID_ASSISTANT_QUESTION'),{statusCode:400});
+    await requireHouseholdMember(householdId,actorUid);
     const household=adminDb.collection('households').doc(householdId);
     const currentMonthKey=new Date().toISOString().slice(0,7);
 
@@ -104,20 +99,18 @@ export async function answerFinanceAssistant(req:Request,res:Response){
       household.collection('commitmentPayments').where('periodKey','==',currentMonthKey).limit(200).get()
     ]);
 
-    const scoped=(docs:any[])=>visibleDocs(docs,user.uid).filter(doc=>
-      requestedView==='all'||normalizeFinancialScope(doc.data()?.scope)===requestedView
-    );
+    const scoped=(docs:any[])=>docs.filter(doc=>matchesFinancialView(doc.data(),actorUid,requestedView));
 
     const categoryRules=categoryRulesSnap.docs
       .map(learnedCategoryRuleFromDoc)
       .filter((rule):rule is LearnedCategoryRule=>Boolean(rule))
-      .filter(rule=>rule.scope==='household'||rule.ownerUid===user.uid);
+      .filter(rule=>rule.scope==='household'||rule.ownerUid===actorUid);
 
     const paidThisMonth=new Set(
-      visibleDocs(commitmentPayments.docs,user.uid)
+      scoped(commitmentPayments.docs)
         .filter(doc=>String(doc.data().status||'paid')!=='reversed')
-        .map(doc=>String(doc.data().commitmentId||''))
-        .filter(Boolean)
+        .map(doc=>scopedCommitmentKey(String(doc.data().commitmentId||''),doc.data()))
+        .filter((key):key is string=>key!==null)
     );
 
     const locale=normalizeLocale(householdSnap.data()?.locale);
@@ -126,20 +119,31 @@ export async function answerFinanceAssistant(req:Request,res:Response){
       locale,
       accounts:scoped(accounts.docs).map(accountDto),
       transactions:scoped(transactions.docs).map(doc=>transactionDto(doc,categoryRules)),
-      commitments:scoped(commitments.docs).map(doc=>commitmentDto(doc,paidThisMonth.has(doc.id))),
+      commitments:scoped(commitments.docs).map(doc=>commitmentDto(doc,paidThisMonth.has(scopedCommitmentKey(doc.id,doc.data())||''))),
       invoices:scoped(invoices.docs).map(invoiceDto),
       installmentPlans:scoped(plans.docs).map(planDto),
       now:new Date()
     });
 
-    return res.json({
+    return {
       ok:true,
       answer,
       grounded:true,
       view:requestedView,
       locale,
       asOf:new Date().toISOString()
-    });
+    };
+}
+
+export async function answerFinanceAssistant(req:Request,res:Response){
+  res.setHeader('Cache-Control','private, no-store');
+  try{
+    const user=await requireFirebaseUser(req);
+    const householdId=String(req.body?.householdId||'');
+    const question=String(req.body?.question||'').normalize('NFKC').replace(/\s+/g,' ').trim();
+    const requestedView=req.body?.view==='personal'?'personal':req.body?.view==='all'?'all':'household';
+    if(!question||question.length>400) return error(res,400,'INVALID_ASSISTANT_QUESTION');
+    return res.json(await readFinanceAssistant({actorUid:user.uid,householdId,question,requestedView}));
   }catch(err:any){
     const safe=['AUTH_REQUIRED','INVALID_SESSION','HOUSEHOLD_ACCESS_DENIED'];
     return error(res,err.statusCode||500,safe.includes(err.message)?err.message:'ASSISTANT_ANSWER_FAILED');
