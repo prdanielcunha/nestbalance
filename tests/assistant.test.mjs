@@ -181,3 +181,20 @@ test('pergunta não suportada mantém transparência no idioma do Lar',()=>{
   assert.equal(spanish.intent,'unsupported');
   assert.match(spanish.title,/Puedo responder/i);
 });
+
+test('missing active account balances never become a false zero or a fabricated simulation',()=>{
+  for(const accounts of [[],[{id:'investment',name:'Investimento',balanceMinor:50000,status:'inactive'}]]){
+    for(const locale of ['pt-BR','en','es']){
+      for(const question of ['Quanto tenho disponível?','Dá para gastar R$ 500?']){
+        const answer=answerAssistantQuestion({...base,accounts,locale,question});
+        assert.equal(answer.answerMinor,null);
+        assert.deepEqual(answer.sources,[]);
+        assert.deepEqual(answer.cards,[]);
+      }
+    }
+  }
+});
+test('a known zero balance is not treated as missing data',()=>{
+  const answer=answerAssistantQuestion({...base,accounts:[{id:'a1',name:'Conta',balanceMinor:0,status:'active'}],question:'Quanto tenho disponível?'});
+  assert.equal(answer.answerMinor,0);
+});
