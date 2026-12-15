@@ -32,3 +32,22 @@ test('verifier failure or native membership denial never returns financial data'
   for(const ports of [{verifyGrant:async()=>{throw Error('offline')},readDomain:async()=>1},{verifyGrant:async()=>grant(),readDomain:async()=>{throw Error('HOUSEHOLD_ACCESS_DENIED')}}])
     assert.deepEqual(await readConnectFinancialDomain(req,ports),{kind:'unavailable'});
 });
+test('revocation during the native query discards the financial result',async()=>{
+  let checks=0;
+  let reads=0;
+  const result=await readConnectFinancialDomain(req,{
+    verifyGrant:async()=>++checks===1?grant():null,
+    readDomain:async()=>{reads++;return 186;}
+  });
+  assert.deepEqual(result,{kind:'forbidden'});
+  assert.equal(checks,2);
+  assert.equal(reads,1);
+});
+test('central failure after the native query never releases data',async()=>{
+  let checks=0;
+  const result=await readConnectFinancialDomain(req,{
+    verifyGrant:async()=>{if(++checks===1)return grant();throw Error('offline');},
+    readDomain:async()=>186
+  });
+  assert.deepEqual(result,{kind:'unavailable'});
+});
