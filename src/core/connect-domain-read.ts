@@ -43,13 +43,17 @@ export async function readConnectFinancialDomain<T>(
   if(!ports) return {kind:'unavailable'};
   const {actorUid,householdId,scope,grantRef}=request;
   try {
-    const grant=await ports.verifyGrant({actorUid,householdId,scope,grantRef});
-    if(!grant || grant.appId!=='nestbalance' || grant.actorUid!==actorUid ||
-      grant.householdId!==householdId || grant.scope!==scope || grant.grantRef!==grantRef ||
-      grant.canRead!==true || !Number.isSafeInteger(grant.expiresAtMs) || grant.expiresAtMs<=Date.now() ||
-      grant.ownerUid!==(scope==='personal'?actorUid:null)) return {kind:'forbidden'};
+    const context={actorUid,householdId,scope,grantRef};
+    const valid=(grant:VerifiedReadGrant|null):grant is VerifiedReadGrant =>
+      !!grant && grant.appId==='nestbalance' && grant.actorUid===actorUid &&
+      grant.householdId===householdId && grant.scope===scope && grant.grantRef===grantRef &&
+      grant.canRead===true && Number.isSafeInteger(grant.expiresAtMs) && grant.expiresAtMs>Date.now() &&
+      grant.ownerUid===(scope==='personal'?actorUid:null);
+    const grant=await ports.verifyGrant(context);
+    if(!valid(grant)) return {kind:'forbidden'};
     const data=await ports.readDomain({actorUid,householdId,scope,question});
-    if(grant.expiresAtMs<=Date.now()) return {kind:'forbidden'};
+    // Never publish a result if the grant expired or was revoked while the domain was reading.
+    if(!valid(grant)||!valid(await ports.verifyGrant(context))) return {kind:'forbidden'};
     return {kind:'ready',data};
   } catch {
     return {kind:'unavailable'};
