@@ -18,3 +18,7 @@ Additive presentation boundary and isolated UI component (not mounted in any liv
 
 ## Validation
 Run existing npm run check, npm run test:authenticated-api, npm run typecheck, npm run build, npm run build:cloudrun; specific provisional test: after npm run test:core, node --test tests/connect-consumption.test.mjs. Full suite must be certified before any merge. This is not a release.
+
+## Domain hardening before shared read tools
+- Candidate Hub contract: [ADR v1](https://github.com/prdanielcunha/millionsnest/blob/feat/connect-ecosystem-foundation/docs/CONNECT_ECOSYSTEM_METERING_ADR_V1.md), draft [PR #524](https://github.com/prdanielcunha/millionsnest/pull/524); not an active endpoint. Use explicit holder/actor separation and meter names only after certification.
+- Reuse the authenticated native assistant at server/assistant.ts; household membership remains authoritative. View filtering and scoped payment keys prevent a payment in another scope from marking a commitment paid in this view, including in combined view. Unknown active account balances or absence of active accounts must not become a synthetic zero. Core regression tests added to existing privacy and assistant suites. No Connect tool registration, grant issuance, routes or network transport added.
