@@ -212,6 +212,9 @@ export function answerAssistantQuestion(input:{
   const prompts=assistantPrompts(locale);
   const intent=classifyAssistantIntent(input.question);
 
+  if((intent==='available_now'||intent==='spending_simulation')&&!input.accounts.some(a=>a.status!=='inactive')){
+    return {intent,title:tr(locale,'Ainda não há saldos disponíveis para calcular','No balances available to calculate yet','Aún no hay saldos disponibles para calcular'),summary:tr(locale,'Adicione uma conta com saldo conhecido antes de calcular o disponível ou simular um gasto.','Add an account with a known balance before calculating available money or simulating spending.','Añade una cuenta con saldo conocido antes de calcular el disponible o simular un gasto.'),answerMinor:null,sources:[],cards:[],suggestions:[prompts.remaining,prompts.future]};
+  }
   if((intent==='available_now'||intent==='spending_simulation')&&input.accounts.some(a=>a.status!=='inactive'&&a.balanceMinor===null)){
     return {intent,title:tr(locale,'Confira a composição dos saldos','Review balance coverage','Revisa la composición de saldos'),summary:tr(locale,'Antes de calcular, confirme na tela inicial quais saldos incluem cofrinhos. Assim não contamos o mesmo dinheiro duas vezes.','Before calculating, confirm on Home which balances include savings pots so the same money is not counted twice.','Antes de calcular, confirma en Inicio qué saldos incluyen alcancías para no contar el mismo dinero dos veces.'),answerMinor:null,sources:[],cards:[],suggestions:[prompts.remaining,prompts.future]};
   }
