@@ -25,35 +25,36 @@
     "test:authenticated-api": "npm run build:cloudrun && firebase emulators:exec --only auth,firestore --project demo-nestbalance-auth \"node --test tests/authenticated-api-flow.test.mjs\""
   },
   "dependencies": {
+    "express": "^5.1.0",
     "firebase": "12.19.0",
+    "firebase-admin": "^13.5.0",
     "next": "16.4.3",
+    "openai": "7.20.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "express": "^5.1.0",
-    "firebase-admin": "^13.5.0",
     "unpdf": "1.8.1",
-    "openai": "7.20.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "@playwright/test": "1.63.0",
+    "@types/express": "^5.0.3",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "~5.8.3",
-    "@types/express": "^5.0.3",
     "esbuild": "^0.25.0",
-    "@firebase/rules-unit-testing": "^5.0.0",
     "firebase-tools": "^15.0.0",
+    "tesseract.js": "7.0.0",
     "tsx": "^4.21.0",
-    "@playwright/test": "1.63.0",
-    "@axe-core/playwright": "4.13.0",
-    "tesseract.js": "7.0.0"
+    "typescript": "~5.8.3"
   },
   "overrides": {
     "@grpc/grpc-js": "1.13.6",
     "sharp": "0.35.5",
     "firebase-tools": {
       "chokidar": "4.0.3"
-    }
+    },
+    "tar": "8.0.2"
   }
 }
