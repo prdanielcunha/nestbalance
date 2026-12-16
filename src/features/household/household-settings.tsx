@@ -18,6 +18,7 @@ import { selectHousehold, type HouseholdSessionOption } from '@/src/lib/reposito
 import { localeLabel, type AppLocale } from '@/src/core/locale';
 import { useI18n } from '@/src/i18n/locale-provider';
 import { DEFAULT_PROACTIVITY_PREFERENCES, type ProactivityPreferences } from '@/src/core/proactivity';
+import { ConnectWalletUsagePanel } from '@/src/components/connect-wallet-usage-panel';
 import { PwaInstallCard } from '@/src/features/pwa/pwa-install-card';
 import { ThemeChoice } from '@/src/features/theme/theme-runtime';
 import { canHouseholdRole, type HouseholdRole } from '@/src/core/household';
@@ -503,6 +504,7 @@ export function HouseholdSettings({
             </div>}
       </section>
 
+      {process.env.NEXT_PUBLIC_NESTBALANCE_CONNECT_USAGE_ENABLED==='true'&&<ConnectWalletUsagePanel key={JSON.stringify([user.uid,householdId])} user={user} householdId={householdId} locale={activeLocale}/>}
       <PwaInstallCard/>
 
       <section className="household-panel privacy-entry-card"><div><div className="eyebrow">{l('Privacidade','Privacy','Privacidad')}</div><h2>{l('Lar, Pessoal e seus dados','Household, Personal and your data','Hogar, Personal y tus datos')}</h2><p>{l('Veja o que é compartilhado, exporte seus dados ou controle exclusões.','See what is shared, export your data, or control deletions.','Consulta qué se comparte, exporta tus datos o controla eliminaciones.')}</p></div><Link href="/privacy" className="primary-button privacy-entry-link">{l('Abrir privacidade','Open privacy','Abrir privacidad')}</Link></section>
