@@ -1,6 +1,7 @@
 'use client';
 import {MoneyValue,usePrivateText} from '@/src/features/privacy/money-value';
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { askFinanceAssistant, type AssistantAnswerResponse } from '@/src/lib/repositories/assistant';
 import { ProductTopbar } from '@/src/features/navigation/product-topbar';
 import type { HouseholdRole } from '@/src/core/household';
@@ -69,6 +70,7 @@ export function AssistantScreen({householdId,role}:{householdId:string;role:Hous
       <div className="assistant-orb" aria-hidden="true"><span/></div>
       <span>{t.assistantTagline}</span>
       <h1>{t.assistantTitle}</h1>
+      <Link href="/search" className="household-pill" style={{minHeight:44,display:'inline-flex',alignItems:'center'}}>{l('Buscar registros','Search records','Buscar registros')}</Link>
       <p>{scopeExplanation} {l('Quando não souber, ele diz que não sabe.','When it does not know, it says so.','Cuando no sabe, lo dice.')}</p>
 
       <div className="assistant-composer">
