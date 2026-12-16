@@ -167,6 +167,19 @@ test('authenticated API flow: first login, couple invite, daily finance and pers
     assert.equal(partnerBootstrap.json.households.length,1);
     assert.equal(partnerBootstrap.json.households[0].id,householdId);
     assert.equal(partnerBootstrap.json.households[0].role,'member');
+    // Search is authenticated, limited to the selected view, and never exposes another person's data.
+    await post('/api/search','',{householdId,query:'livro'},401);
+    const ownerSearch=await post('/api/search',owner.token,{householdId,query:'livro',view:'personal'});
+    assert.ok(ownerSearch.json.results.some(item=>item.id===privateExpense.json.id));
+    const partnerSearch=await post('/api/search',partner.token,{householdId,query:'livro',view:'all'});
+    assert.equal(partnerSearch.json.results.length,0);
+    const commonSearch=await post('/api/search',partner.token,{householdId,query:'agua',view:'household'});
+    assert.ok(commonSearch.json.results.some(item=>item.id===householdExpense.json.id));
+    assert.equal(commonSearch.json.coverage,'recent');
+    assert.equal(JSON.stringify(commonSearch.json).includes('ownerUid'),false);
+    await post('/api/search',partner.token,{householdId,query:'agua',view:'other'},400);
+    await post('/api/search',partner.token,{householdId:'foreign-household',query:'agua'},403);
+
 
     const ownerHome=await post('/api/home',owner.token,{householdId});
     assert.equal(ownerHome.json.accounts.some(item=>item.name==='Conta principal'&&item.balanceMinor===250000),true);
