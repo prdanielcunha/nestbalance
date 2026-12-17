@@ -15,6 +15,7 @@ import { bootstrapSession } from './server/session.js';
 import { getHomeData } from './server/home.js';
 import { answerFinanceAssistant } from './server/assistant.js';
 import { universalSearch } from './server/search.js';
+import { connectWalletRead } from './server/connect-wallet-read.js';
 import {undoReviewedScreen} from './server/reviewed-screen.js';
 import { commitFinancialScreen } from './server/financial-screen.js';
 import { findCommitmentPaymentMatches, findCommitmentPaymentMatchesBatch, payCommitment, undoCommitmentPayment } from './server/commitment-payments.js';
@@ -67,6 +68,7 @@ app.post('/api/security/revoke-sessions', sensitiveLimit, revokeNestBalanceSessi
 app.post('/api/home', getHomeData);
 app.post('/api/assistant/answer', answerFinanceAssistant);
 app.post('/api/search', universalSearch);
+app.post('/api/connect/usage', connectWalletRead);
 app.post('/api/ai/gemini/status', getGeminiFallbackStatus);
 app.post('/api/ai/gemini/analyze-text', aiFreeLimit, analyzeRedactedTextWithGemini);
 app.post('/api/financial-screen/commit', commitFinancialScreen);
