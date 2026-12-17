@@ -1,6 +1,6 @@
 'use client';
 import {MoneyValue,usePrivateText} from '@/src/features/privacy/money-value';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { askFinanceAssistant, type AssistantAnswerResponse } from '@/src/lib/repositories/assistant';
 import { ProductTopbar } from '@/src/features/navigation/product-topbar';
@@ -9,7 +9,7 @@ import { ScopeViewSwitch, useFinancialView } from '@/src/features/privacy/scope-
 import { useI18n } from '@/src/i18n/locale-provider';
 
 export function AssistantScreen({householdId,role}:{householdId:string;role:HouseholdRole}){
-  const {t,locale,intlLocale,currency,formatMoney,formatDate}=useI18n();
+  const {t,locale,intlLocale,currency,formatDate}=useI18n();
   const privateText=usePrivateText();
   const l=(pt:string,en:string,es:string)=>locale==='en'?en:locale==='es'?es:pt;
   const starters=useMemo(()=>[
@@ -25,24 +25,33 @@ export function AssistantScreen({householdId,role}:{householdId:string;role:Hous
   const [question,setQuestion]=useState('');
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
-  const [result,setResult]=useState<AssistantAnswerResponse|null>(null);
+  const [answerState,setResult]=useState<AssistantAnswerResponse|null>(null);
   const [view,setView]=useFinancialView();
+  const pending=useRef<AbortController|null>(null);
+  const result=answerState?.view===view?answerState:null;
+  useEffect(()=>{
+    setResult(null);setError('');setLoading(false);
+    return ()=>{pending.current?.abort();pending.current=null;};
+  },[householdId,view]);
 
   const sourceTotal=useMemo(()=>result?.answer.sources.reduce((sum,item)=>sum+item.amountMinor,0)??0,[result]);
 
   async function ask(value?:string){
     const text=(value??question).trim();
-    if(!text||loading) return;
+    if(!text||pending.current) return;
+    const controller=new AbortController();
+    pending.current=controller;
+    setResult(null);
     setQuestion(text);
     setLoading(true);
     setError('');
     try{
-      const response=await askFinanceAssistant(householdId,text,view);
-      setResult(response);
+      const response=await askFinanceAssistant(householdId,text,view,controller.signal);
+      if(!controller.signal.aborted&&pending.current===controller) setResult(response);
     }catch{
-      setError(l('Não conseguimos consultar seus dados agora.','We could not check your data right now.','No pudimos consultar tus datos ahora.'));
+      if(!controller.signal.aborted&&pending.current===controller) setError(l('Não conseguimos consultar seus dados agora.','We could not check your data right now.','No pudimos consultar tus datos ahora.'));
     }finally{
-      setLoading(false);
+      if(pending.current===controller){pending.current=null;setLoading(false);}
     }
   }
 
@@ -64,7 +73,7 @@ export function AssistantScreen({householdId,role}:{householdId:string;role:Hous
 
   return <main className="app-shell assistant-shell">
     <ProductTopbar section={t.navAssistant}/>
-    <ScopeViewSwitch value={view} onChange={next=>{setView(next);setResult(null);setError('');}}/>
+    <ScopeViewSwitch value={view} onChange={next=>{if(next!==view){pending.current?.abort();pending.current=null;setLoading(false);setView(next);setResult(null);setError('');}}}/>
 
     <section className="assistant-hero">
       <div className="assistant-orb" aria-hidden="true"><span/></div>
@@ -148,7 +157,7 @@ export function AssistantScreen({householdId,role}:{householdId:string;role:Hous
         </div>
         {(result.answer.intent==='remaining_to_pay'||result.answer.intent==='available_now')&&<div className="assistant-source-foot">
           <span>{l('Soma das fontes exibidas','Sum of displayed sources','Suma de las fuentes mostradas')}</span>
-          <strong>{formatMoney(sourceTotal)}</strong>
+          <strong><MoneyValue id={`${householdId}:assistant:${view}:source-total`} minor={sourceTotal} label={l('Soma das fontes exibidas','Sum of displayed sources','Suma de las fuentes mostradas')}/></strong>
         </div>}
       </div>}
 
